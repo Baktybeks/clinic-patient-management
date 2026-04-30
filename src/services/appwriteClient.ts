@@ -1,4 +1,4 @@
-import { Client, Databases, Account, Storage } from "appwrite";
+import { Client, Databases, Account } from "appwrite";
 import { appwriteConfig } from "@/constants/appwriteConfig";
 
 const client = new Client()
@@ -7,7 +7,6 @@ const client = new Client()
 
 export const databases = new Databases(client);
 export const account = new Account(client);
-export const storage = new Storage(client);
 
 export { client };
 
@@ -56,10 +55,6 @@ export const appwriteHelpers = {
       console.error("Appwrite health check failed:", error);
       return false;
     }
-  },
-
-  getFileUrl: (fileId: string) => {
-    return `${appwriteConfig.endpoint}/storage/buckets/${appwriteConfig.storageId}/files/${fileId}/view?project=${appwriteConfig.projectId}`;
   },
 };
 

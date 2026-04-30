@@ -3,14 +3,14 @@ export const appwriteConfig = {
     process.env.NEXT_PUBLIC_APPWRITE_ENDPOINT || "https://cloud.appwrite.io/v1",
   projectId: process.env.NEXT_PUBLIC_APPWRITE_PROJECT_ID || "",
   databaseId: process.env.NEXT_PUBLIC_APPWRITE_DATABASE_ID || "",
-  storageId: process.env.NEXT_PUBLIC_APPWRITE_STORAGE_ID || "",
   collections: {
     users: process.env.NEXT_PUBLIC_USERS_COLLECTION_ID || "users",
-    events: process.env.NEXT_PUBLIC_EVENTS_COLLECTION_ID || "events",
-    registrations:
-      process.env.NEXT_PUBLIC_REGISTRATIONS_COLLECTION_ID || "registrations",
-    favorites: process.env.NEXT_PUBLIC_FAVORITES_COLLECTION_ID || "favorites",
-    views: process.env.NEXT_PUBLIC_VIEWS_COLLECTION_ID || "views",
+    patients: process.env.NEXT_PUBLIC_PATIENTS_COLLECTION_ID || "patients",
+    doctors: process.env.NEXT_PUBLIC_DOCTORS_COLLECTION_ID || "doctors",
+    schedules: process.env.NEXT_PUBLIC_SCHEDULES_COLLECTION_ID || "schedules",
+    appointments:
+      process.env.NEXT_PUBLIC_APPOINTMENTS_COLLECTION_ID || "appointments",
+    auditLogs: process.env.NEXT_PUBLIC_AUDIT_LOGS_COLLECTION_ID || "auditLogs",
   },
 } as const;
 
@@ -20,12 +20,12 @@ const requiredEnvVars = [
   "NEXT_PUBLIC_APPWRITE_ENDPOINT",
   "NEXT_PUBLIC_APPWRITE_PROJECT_ID",
   "NEXT_PUBLIC_APPWRITE_DATABASE_ID",
-  "NEXT_PUBLIC_APPWRITE_STORAGE_ID",
   "NEXT_PUBLIC_USERS_COLLECTION_ID",
-  "NEXT_PUBLIC_EVENTS_COLLECTION_ID",
-  "NEXT_PUBLIC_REGISTRATIONS_COLLECTION_ID",
-  "NEXT_PUBLIC_FAVORITES_COLLECTION_ID",
-  "NEXT_PUBLIC_VIEWS_COLLECTION_ID",
+  "NEXT_PUBLIC_PATIENTS_COLLECTION_ID",
+  "NEXT_PUBLIC_DOCTORS_COLLECTION_ID",
+  "NEXT_PUBLIC_SCHEDULES_COLLECTION_ID",
+  "NEXT_PUBLIC_APPOINTMENTS_COLLECTION_ID",
+  "NEXT_PUBLIC_AUDIT_LOGS_COLLECTION_ID",
 ] as const;
 
 const missingEnvVars = requiredEnvVars.filter((envVar) => !process.env[envVar]);
@@ -53,9 +53,9 @@ export const getCollectionId = (collectionName: CollectionName): string => {
 };
 
 export const validateAppwriteConfig = (): boolean => {
-  const { endpoint, projectId, databaseId, storageId } = appwriteConfig;
+  const { endpoint, projectId, databaseId } = appwriteConfig;
 
-  if (!endpoint || !projectId || !databaseId || !storageId) {
+  if (!endpoint || !projectId || !databaseId) {
     console.error("❌ Основные параметры Appwrite не настроены");
     return false;
   }

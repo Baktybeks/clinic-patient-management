@@ -4,28 +4,19 @@ import { Providers } from "./providers";
 import type { Metadata, Viewport } from "next";
 
 export const metadata: Metadata = {
-  title: "EventCity - Найди свое событие",
-  description:
-    "Лучшие мероприятия твоего города в одном месте. Концерты, выставки, мастер-классы, фестивали и многое другое.",
-  keywords: [
-    "события",
-    "мероприятия",
-    "концерты",
-    "выставки",
-    "фестивали",
-    "город",
-  ],
-  authors: [{ name: "EventCity Team" }],
+  title: "Clinic PMS",
+  description: "Автоматизированная система учета приема пациентов в поликлинике.",
+  authors: [{ name: "Clinic PMS Team" }],
   openGraph: {
-    title: "EventCity - Найди свое событие",
-    description: "Лучшие мероприятия твоего города в одном месте",
+    title: "Clinic PMS",
+    description: "Система учета приема пациентов в поликлинике",
     type: "website",
     locale: "ru_RU",
   },
   twitter: {
     card: "summary_large_image",
-    title: "EventCity - Найди свое событие",
-    description: "Лучшие мероприятия твоего города в одном месте",
+    title: "Clinic PMS",
+    description: "Система учета приема пациентов в поликлинике",
   },
   robots: {
     index: true,

@@ -1,474 +1,406 @@
-// scripts/setupCollections.js
+/**
+ * Appwrite DB setup for node-appwrite v13 (positional arguments, not object params).
+ * @see https://github.com/appwrite/sdk-for-node
+ */
 const { Client, Databases, Permission, Role } = require("node-appwrite");
 require("dotenv").config({ path: ".env.local" });
 
-const appwriteConfig = {
+const config = {
   endpoint:
     process.env.NEXT_PUBLIC_APPWRITE_ENDPOINT || "https://cloud.appwrite.io/v1",
   projectId: process.env.NEXT_PUBLIC_APPWRITE_PROJECT_ID || "",
   databaseId: process.env.NEXT_PUBLIC_APPWRITE_DATABASE_ID || "",
   collections: {
     users: process.env.NEXT_PUBLIC_USERS_COLLECTION_ID || "users",
-    events: process.env.NEXT_PUBLIC_EVENTS_COLLECTION_ID || "events",
-    registrations:
-      process.env.NEXT_PUBLIC_REGISTRATIONS_COLLECTION_ID || "registrations",
-    favorites: process.env.NEXT_PUBLIC_FAVORITES_COLLECTION_ID || "favorites",
-    views: process.env.NEXT_PUBLIC_VIEWS_COLLECTION_ID || "views",
+    patients: process.env.NEXT_PUBLIC_PATIENTS_COLLECTION_ID || "patients",
+    doctors: process.env.NEXT_PUBLIC_DOCTORS_COLLECTION_ID || "doctors",
+    schedules: process.env.NEXT_PUBLIC_SCHEDULES_COLLECTION_ID || "schedules",
+    appointments:
+      process.env.NEXT_PUBLIC_APPOINTMENTS_COLLECTION_ID || "appointments",
+    auditLogs: process.env.NEXT_PUBLIC_AUDIT_LOGS_COLLECTION_ID || "auditLogs",
   },
 };
 
-const COLLECTION_SCHEMAS = {
+const schemas = {
   users: {
-    name: { type: "string", required: true, size: 255 },
-    email: { type: "email", required: true, size: 320 },
+    name: { type: "string", size: 255, required: true },
+    email: { type: "email", required: true },
     role: {
       type: "enum",
+      elements: ["ADMIN", "DOCTOR", "REGISTRAR"],
       required: true,
-      elements: ["ADMIN", "ORGANIZER", "USER"],
     },
-    isActive: { type: "boolean", required: false, default: false },
-    avatar: { type: "url", required: false, size: 500 },
-    phone: { type: "string", required: false, size: 20 },
-    bio: { type: "string", required: false, size: 1000 },
+    isActive: { type: "boolean", required: false, default: true },
+    phone: { type: "string", size: 30, required: false },
     createdAt: { type: "datetime", required: true },
   },
-
-  events: {
-    title: { type: "string", required: true, size: 255 },
-    description: { type: "string", required: true, size: 5000 },
-    category: {
-      type: "enum",
-      required: true,
-      elements: [
-        "CONCERT",
-        "EXHIBITION",
-        "THEATER",
-        "WORKSHOP",
-        "FESTIVAL",
-        "SPORT",
-        "CONFERENCE",
-        "PARTY",
-        "FOOD",
-        "OTHER",
-      ],
-    },
-    startDate: { type: "datetime", required: true },
-    endDate: { type: "datetime", required: false },
-    location: { type: "string", required: true, size: 255 },
-    address: { type: "string", required: true, size: 500 },
-    organizer: { type: "string", required: true, size: 36 },
-    price: { type: "integer", required: false, min: 0 },
-    isFree: { type: "boolean", required: false, default: true },
-    maxAttendees: { type: "integer", required: false, min: 1 },
-    registrationRequired: { type: "boolean", required: false, default: false },
-    registrationUrl: { type: "url", required: false, size: 500 },
-    ticketUrl: { type: "url", required: false, size: 500 },
-    imageUrl: { type: "url", required: false, size: 500 },
-    tags: { type: "string", required: false, array: true },
+  patients: {
+    fullName: { type: "string", size: 255, required: true },
+    birthDate: { type: "datetime", required: true },
+    gender: { type: "enum", elements: ["male", "female"], required: true },
+    phone: { type: "string", size: 30, required: true },
+    policyNumber: { type: "string", size: 50, required: true },
+    notes: { type: "string", size: 1000, required: false },
+    createdAt: { type: "datetime", required: true },
+  },
+  doctors: {
+    userId: { type: "string", size: 36, required: true },
+    fullName: { type: "string", size: 255, required: true },
+    specialization: { type: "string", size: 255, required: true },
+    cabinet: { type: "string", size: 20, required: true },
+    isActive: { type: "boolean", required: false, default: true },
+  },
+  schedules: {
+    doctorId: { type: "string", size: 36, required: true },
+    date: { type: "datetime", required: true },
+    /** HH:MM (5 символов); size ≥ 8 стабильнее на Cloud, чем ровно 5 */
+    startTime: { type: "string", size: 32, required: true },
+    endTime: { type: "string", size: 32, required: true },
+    slotDuration: { type: "integer", required: true, min: 5 },
+    isAvailable: { type: "boolean", required: false, default: true },
+  },
+  appointments: {
+    patientId: { type: "string", size: 36, required: true },
+    doctorId: { type: "string", size: 36, required: true },
+    appointmentDateTime: { type: "datetime", required: true },
     status: {
       type: "enum",
+      elements: ["scheduled", "completed", "cancelled", "rescheduled"],
       required: true,
-      elements: ["DRAFT", "PUBLISHED", "CANCELLED", "COMPLETED"],
-      default: "DRAFT",
     },
-    viewCount: { type: "integer", required: false, default: 0 },
-    likes: { type: "integer", required: false, default: 0 },
-    featured: { type: "boolean", required: false, default: false },
+    reason: { type: "string", size: 500, required: true },
+    notes: { type: "string", size: 1000, required: false },
     createdAt: { type: "datetime", required: true },
   },
-
-  registrations: {
-    eventId: { type: "string", required: true, size: 36 },
-    userId: { type: "string", required: true, size: 36 },
-    registeredAt: { type: "datetime", required: true },
-    status: {
-      type: "enum",
-      required: true,
-      elements: ["registered", "attended", "cancelled"],
-      default: "registered",
-    },
-  },
-
-  favorites: {
-    userId: { type: "string", required: true, size: 36 },
-    eventId: { type: "string", required: true, size: 36 },
-    createdAt: { type: "datetime", required: true },
-  },
-
-  views: {
-    eventId: { type: "string", required: true, size: 36 },
-    userId: { type: "string", required: false, size: 36 },
-    viewedAt: { type: "datetime", required: true },
-    ipAddress: { type: "string", required: false, size: 45 },
+  auditLogs: {
+    actorId: { type: "string", size: 36, required: true },
+    action: { type: "string", size: 255, required: true },
+    entityType: { type: "string", size: 100, required: true },
+    entityId: { type: "string", size: 36, required: true },
+    timestamp: { type: "datetime", required: true },
   },
 };
 
-const COLLECTION_INDEXES = {
+const indexes = {
   users: [
-    { key: "email", type: "unique" },
-    { key: "role", type: "key" },
-    { key: "isActive", type: "key" },
+    { key: "email", type: "unique", attributes: ["email"] },
+    { key: "role", type: "key", attributes: ["role"] },
   ],
-  events: [
-    { key: "organizer", type: "key" },
-    { key: "category", type: "key" },
-    { key: "status", type: "key" },
-    { key: "startDate", type: "key" },
-    { key: "isFree", type: "key" },
-    { key: "featured", type: "key" },
-    { key: "location", type: "key" },
-    { key: "viewCount", type: "key" },
+  patients: [
+    { key: "policyNumber", type: "unique", attributes: ["policyNumber"] },
+    { key: "phone", type: "key", attributes: ["phone"] },
   ],
-  registrations: [
-    { key: "eventId", type: "key" },
-    { key: "userId", type: "key" },
-    { key: "status", type: "key" },
-    {
-      key: "eventId_userId",
-      type: "unique",
-      attributes: ["eventId", "userId"],
-    },
+  doctors: [
+    { key: "userId", type: "unique", attributes: ["userId"] },
+    { key: "specialization", type: "key", attributes: ["specialization"] },
   ],
-  favorites: [
-    { key: "userId", type: "key" },
-    { key: "eventId", type: "key" },
-    {
-      key: "userId_eventId",
-      type: "unique",
-      attributes: ["userId", "eventId"],
-    },
+  schedules: [
+    { key: "doctorId", type: "key", attributes: ["doctorId"] },
+    { key: "date", type: "key", attributes: ["date"] },
   ],
-  views: [
-    { key: "eventId", type: "key" },
-    { key: "userId", type: "key" },
-    { key: "viewedAt", type: "key" },
+  appointments: [
+    { key: "doctorId", type: "key", attributes: ["doctorId"] },
+    { key: "patientId", type: "key", attributes: ["patientId"] },
+    { key: "status", type: "key", attributes: ["status"] },
+  ],
+  auditLogs: [
+    { key: "actorId", type: "key", attributes: ["actorId"] },
+    { key: "entityType", type: "key", attributes: ["entityType"] },
   ],
 };
 
-const client = new Client();
-client
-  .setEndpoint(appwriteConfig.endpoint)
-  .setProject(appwriteConfig.projectId)
+const defaultPermissions = [
+  Permission.read(Role.any()),
+  Permission.create(Role.users()),
+  Permission.update(Role.users()),
+  Permission.delete(Role.users()),
+];
+
+const client = new Client()
+  .setEndpoint(config.endpoint)
+  .setProject(config.projectId)
   .setKey(process.env.APPWRITE_API_KEY);
 
 const databases = new Databases(client);
 
-const createAttribute = async (databaseId, collectionId, key, schema) => {
-  try {
-    const attributeType = schema.type;
-    let isRequired = schema.required || false;
-    let defaultValue = schema.default;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-    if (isRequired && defaultValue !== null && defaultValue !== undefined) {
-      console.log(
-        `    ⚠️ Исправление ${key}: required=true с default значением -> required=false`
+/** Appwrite: attribute status is usually processing → available (может занять минуты на Cloud). */
+function isAttributeReady(status) {
+  return status === "available";
+}
+
+async function waitAttributeAvailable(databaseId, collectionId, key, maxWaitSec = 600) {
+  const started = Date.now();
+  const deadline = started + maxWaitSec * 1000;
+  let lastStatus = "";
+  let lastLog = 0;
+  let warnedSlow = false;
+  while (Date.now() < deadline) {
+    const attr = await databases.getAttribute(databaseId, collectionId, key);
+    const status = attr && attr.status;
+    if (isAttributeReady(status)) return;
+    if (status === "failed") {
+      throw new Error(`Attribute "${key}" failed to build in Appwrite`);
+    }
+    if (status === "stuck") {
+      throw new Error(
+        `Attribute "${key}" is stuck in Appwrite. Откройте консоль → Databases → коллекцию → атрибуты, удалите проблемный атрибут или пересоздайте коллекцию (npm run db:reset-setup).`
       );
-      isRequired = false;
     }
-
-    switch (attributeType) {
-      case "string":
-        return await databases.createStringAttribute(
-          databaseId,
-          collectionId,
-          key,
-          schema.size || 255,
-          isRequired,
-          defaultValue || null,
-          schema.array || false
-        );
-
-      case "email":
-        return await databases.createEmailAttribute(
-          databaseId,
-          collectionId,
-          key,
-          isRequired,
-          defaultValue || null,
-          schema.array || false
-        );
-
-      case "enum":
-        return await databases.createEnumAttribute(
-          databaseId,
-          collectionId,
-          key,
-          schema.elements,
-          isRequired,
-          defaultValue || null,
-          schema.array || false
-        );
-
-      case "boolean":
-        return await databases.createBooleanAttribute(
-          databaseId,
-          collectionId,
-          key,
-          isRequired,
-          defaultValue !== null && defaultValue !== undefined
-            ? defaultValue
-            : null,
-          schema.array || false
-        );
-
-      case "datetime":
-        return await databases.createDatetimeAttribute(
-          databaseId,
-          collectionId,
-          key,
-          isRequired,
-          defaultValue || null,
-          schema.array || false
-        );
-
-      case "integer":
-        return await databases.createIntegerAttribute(
-          databaseId,
-          collectionId,
-          key,
-          isRequired,
-          schema.min || null,
-          schema.max || null,
-          defaultValue || null,
-          schema.array || false
-        );
-
-      case "url":
-        return await databases.createUrlAttribute(
-          databaseId,
-          collectionId,
-          key,
-          isRequired,
-          defaultValue || null,
-          schema.array || false
-        );
-
-      default:
-        throw new Error(`Неподдерживаемый тип атрибута: ${attributeType}`);
+    const now = Date.now();
+    const elapsed = Math.round((now - started) / 1000);
+    if (!warnedSlow && status === "processing" && elapsed > 90) {
+      warnedSlow = true;
+      console.log(
+        "    (на Appwrite Cloud атрибуты иногда висят в processing 2–10+ минут — это очередь сервера, не баг скрипта)"
+      );
     }
-  } catch (error) {
-    console.error(`Ошибка создания атрибута ${key}:`, error.message);
-    throw error;
+    if (status !== lastStatus || now - lastLog > 8000) {
+      console.log(
+        `    … ожидание атрибута "${key}", статус=${status || "(нет)"} (${elapsed}s / max ${maxWaitSec}s)`
+      );
+      lastStatus = status || "";
+      lastLog = now;
+    }
+    await sleep(2000);
   }
-};
+  throw new Error(
+    `Timeout waiting for attribute "${key}" (>${maxWaitSec}s). В консоли Appwrite проверьте статус атрибута.`
+  );
+}
 
-const createIndex = async (databaseId, collectionId, indexConfig) => {
+function isAlreadyExistsError(err) {
+  const msg = (err && err.message) || "";
+  return err && (err.code === 409 || msg.includes("already exists"));
+}
+
+async function ensureCollection(collectionId, displayName) {
   try {
-    return await databases.createIndex(
-      databaseId,
+    await databases.getCollection(config.databaseId, collectionId);
+    console.log(`  Collection exists: ${collectionId}`);
+  } catch {
+    await databases.createCollection(
+      config.databaseId,
       collectionId,
-      indexConfig.key,
-      indexConfig.type,
-      indexConfig.attributes || [indexConfig.key],
-      indexConfig.orders || ["ASC"]
+      displayName,
+      defaultPermissions,
+      false,
+      true
     );
-  } catch (error) {
-    console.error(`Ошибка создания индекса ${indexConfig.key}:`, error.message);
-    throw error;
+    console.log(`  Created collection: ${collectionId}`);
   }
-};
+}
 
-const setupCollections = async () => {
-  try {
-    console.log("🚀 Начинаем создание коллекций...");
-    console.log(
-      "📋 Всего коллекций для создания:",
-      Object.keys(COLLECTION_SCHEMAS).length
-    );
+async function createOneAttribute(databaseId, collectionId, key, schema) {
+  const req = !!schema.required;
+  const def = schema.default;
 
-    const databaseId = appwriteConfig.databaseId;
+  console.log(`    → создаём атрибут "${key}" (${schema.type})…`);
 
-    if (!databaseId) {
-      throw new Error("Database ID не найден! Проверьте переменные окружения.");
-    }
+  switch (schema.type) {
+    case "string":
+      await databases.createStringAttribute(
+        databaseId,
+        collectionId,
+        key,
+        schema.size || 255,
+        req,
+        def,
+        false,
+        false
+      );
+      break;
+    case "email":
+      await databases.createEmailAttribute(
+        databaseId,
+        collectionId,
+        key,
+        req,
+        def,
+        false
+      );
+      break;
+    case "enum":
+      await databases.createEnumAttribute(
+        databaseId,
+        collectionId,
+        key,
+        schema.elements,
+        req,
+        def,
+        false
+      );
+      break;
+    case "boolean":
+      await databases.createBooleanAttribute(
+        databaseId,
+        collectionId,
+        key,
+        req,
+        def === undefined ? undefined : def,
+        false
+      );
+      break;
+    case "datetime":
+      await databases.createDatetimeAttribute(
+        databaseId,
+        collectionId,
+        key,
+        req,
+        def,
+        false
+      );
+      break;
+    case "integer":
+      await databases.createIntegerAttribute(
+        databaseId,
+        collectionId,
+        key,
+        req,
+        schema.min,
+        schema.max,
+        def,
+        false
+      );
+      break;
+    default:
+      throw new Error(`Unknown attribute type: ${schema.type}`);
+  }
+  await waitAttributeAvailable(databaseId, collectionId, key, 600);
+}
 
-    for (const [collectionName, schema] of Object.entries(COLLECTION_SCHEMAS)) {
-      console.log(`\n📁 Создание коллекции: ${collectionName}`);
+async function setupCollectionAttributes(collectionName, collectionId) {
+  const schema = schemas[collectionName];
+  if (!schema) return;
 
-      try {
-        const collectionId = appwriteConfig.collections[collectionName];
-
-        const collection = await databases.createCollection(
-          databaseId,
-          collectionId,
-          collectionName,
-          [
-            Permission.read(Role.any()),
-            Permission.create(Role.users()),
-            Permission.update(Role.users()),
-            Permission.delete(Role.users()),
-          ],
-          false
-        );
-
-        console.log(
-          `  ✅ Коллекция ${collectionName} создана (ID: ${collectionId})`
-        );
-
-        console.log(`  📝 Добавление атрибутов...`);
-        let attributeCount = 0;
-
-        for (const [attributeKey, attributeSchema] of Object.entries(schema)) {
-          try {
-            await createAttribute(
-              databaseId,
-              collectionId,
-              attributeKey,
-              attributeSchema
-            );
-            attributeCount++;
-            console.log(`    ✅ ${attributeKey} (${attributeSchema.type})`);
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-          } catch (error) {
-            console.error(`    ❌ ${attributeKey}: ${error.message}`);
-          }
-        }
-
-        console.log(
-          `  📊 Создано атрибутов: ${attributeCount}/${
-            Object.keys(schema).length
-          }`
-        );
-
-        if (COLLECTION_INDEXES[collectionName]) {
-          console.log(`  🔍 Создание индексов...`);
-          let indexCount = 0;
-
-          for (const indexConfig of COLLECTION_INDEXES[collectionName]) {
-            try {
-              await createIndex(databaseId, collectionId, indexConfig);
-              indexCount++;
-              console.log(`    ✅ Индекс: ${indexConfig.key}`);
-              await new Promise((resolve) => setTimeout(resolve, 1000));
-            } catch (error) {
-              console.error(
-                `    ❌ Индекс ${indexConfig.key}: ${error.message}`
-              );
-            }
-          }
-
-          console.log(
-            `  📈 Создано индексов: ${indexCount}/${COLLECTION_INDEXES[collectionName].length}`
-          );
-        }
-      } catch (error) {
-        console.error(
-          `❌ Ошибка создания коллекции ${collectionName}:`,
-          error.message
-        );
+  for (const [key, sch] of Object.entries(schema)) {
+    try {
+      await createOneAttribute(config.databaseId, collectionId, key, sch);
+      console.log(`    Attribute ready: ${key}`);
+    } catch (err) {
+      if (isAlreadyExistsError(err)) {
+        console.log(`    Attribute exists (skip): ${key}`);
+        try {
+          await waitAttributeAvailable(config.databaseId, collectionId, key, 600);
+        } catch {}
+      } else {
+        console.error(`    Attribute error ${key}:`, err.message || err);
+        throw err;
       }
     }
-
-    console.log("\n🎉 Настройка коллекций завершена!");
-    console.log("🔗 Откройте консоль Appwrite для проверки результата.");
-  } catch (error) {
-    console.error("💥 Общая ошибка:", error.message);
-    console.log("\n🔍 Проверьте:");
-    console.log("- Переменные окружения в .env.local");
-    console.log("- Права доступа API ключа");
-    console.log("- Подключение к интернету");
+    /** Пауза снижает затор очереди атрибутов на Appwrite Cloud */
+    await sleep(2000);
+    if (sch.type === "datetime") await sleep(2500);
   }
-};
+}
 
-const resetCollections = async () => {
-  try {
-    console.log("🗑️ Удаление существующих коллекций...");
-
-    const databaseId = appwriteConfig.databaseId;
-    let deletedCount = 0;
-
-    for (const [collectionName] of Object.entries(COLLECTION_SCHEMAS)) {
-      try {
-        const collectionId = appwriteConfig.collections[collectionName];
-        await databases.deleteCollection(databaseId, collectionId);
-        deletedCount++;
-        console.log(`✅ ${collectionName} удалена`);
-      } catch (error) {
-        console.log(`⚠️ ${collectionName} не найдена или уже удалена`);
+async function setupIndexes(collectionName, collectionId) {
+  const list = indexes[collectionName];
+  if (!list) return;
+  for (const idx of list) {
+    try {
+      await databases.createIndex(
+        config.databaseId,
+        collectionId,
+        idx.key,
+        idx.type,
+        idx.attributes,
+        idx.orders || idx.attributes.map(() => "ASC")
+      );
+      console.log(`    Index: ${idx.key}`);
+    } catch (err) {
+      if (isAlreadyExistsError(err)) {
+        console.log(`    Index exists (skip): ${idx.key}`);
+      } else {
+        console.error(`    Index error ${idx.key}:`, err.message || err);
       }
     }
-
-    console.log(`🧹 Удалено коллекций: ${deletedCount}`);
-  } catch (error) {
-    console.error("Ошибка при удалении коллекций:", error.message);
+    await sleep(2000);
   }
-};
+}
 
-const deleteAttribute = async () => {
-  const databaseId = appwriteConfig.databaseId;
-  const collectionId = appwriteConfig.collections.users; // например, users
-  const attributeId = "profileData"; // тут укажи свой зависший атрибут
-
-  try {
-    await databases.deleteAttribute(databaseId, collectionId, attributeId);
-    console.log(`✅ Атрибут "${attributeId}" успешно удалён`);
-  } catch (error) {
-    console.error(
-      `❌ Ошибка при удалении атрибута "${attributeId}":`,
-      error.message
-    );
+async function setup() {
+  if (!config.databaseId || !config.projectId) {
+    throw new Error("Заполните NEXT_PUBLIC_APPWRITE_DATABASE_ID и NEXT_PUBLIC_APPWRITE_PROJECT_ID в .env.local");
   }
-};
+  if (!process.env.APPWRITE_API_KEY) {
+    throw new Error("Заполните APPWRITE_API_KEY в .env.local");
+  }
 
-const checkEnvironment = () => {
-  const required = [
+  console.log("Настройка коллекций и атрибутов...\n");
+
+  for (const [name, collectionId] of Object.entries(config.collections)) {
+    console.log(`\n[${name}] id=${collectionId}`);
+    await ensureCollection(collectionId, name);
+    await setupCollectionAttributes(name, collectionId);
+    await setupIndexes(name, collectionId);
+  }
+
+  console.log("\nГотово: схема БД применена. Запустите npm run db:seed при необходимости.");
+}
+
+async function reset() {
+  const order = [
+    "appointments",
+    "schedules",
+    "doctors",
+    "patients",
+    "auditLogs",
+    "users",
+  ];
+  for (const name of order) {
+    const collectionId = config.collections[name];
+    if (!collectionId) continue;
+    try {
+      await databases.deleteCollection(config.databaseId, collectionId);
+      console.log(`Удалена коллекция: ${name} (${collectionId})`);
+    } catch (err) {
+      console.log(`Пропуск ${name}:`, err.message || err);
+    }
+  }
+}
+
+function checkEnv() {
+  const missing = [
     "NEXT_PUBLIC_APPWRITE_ENDPOINT",
     "NEXT_PUBLIC_APPWRITE_PROJECT_ID",
     "NEXT_PUBLIC_APPWRITE_DATABASE_ID",
     "APPWRITE_API_KEY",
-  ];
-
-  const missing = required.filter((env) => !process.env[env]);
-
-  if (missing.length > 0) {
-    console.error("❌ Отсутствуют переменные окружения:");
-    missing.forEach((env) => console.error(`  - ${env}`));
-    console.log("\n💡 Создайте файл .env.local с необходимыми переменными");
+  ].filter((k) => !process.env[k]);
+  if (missing.length) {
+    console.error("Нет переменных в .env.local:", missing.join(", "));
     process.exit(1);
   }
-
-  console.log("✅ Все переменные окружения найдены");
-};
-
-const main = async () => {
-  console.log("🔧 EventCity - Настройка базы данных\n");
-
-  checkEnvironment();
-
-  const command = process.argv[2];
-
-  switch (command) {
-    case "setup":
-      await setupCollections();
-      break;
-    case "reset":
-      await resetCollections();
-      break;
-      break;
-    case "deleteAttribute":
-      await deleteAttribute();
-      break;
-    case "reset-setup":
-      await resetCollections();
-      console.log("\n⏳ Ожидание 3 секунды перед созданием...");
-      await new Promise((resolve) => setTimeout(resolve, 3000));
-      await setupCollections();
-      break;
-    default:
-      console.log("📖 Использование:");
-      console.log(
-        "  node scripts/setupCollections.js setup        - Создать коллекции"
-      );
-      console.log(
-        "  node scripts/setupCollections.js reset        - Удалить коллекции"
-      );
-      console.log(
-        "  node scripts/setupCollections.js reset-setup  - Пересоздать коллекции"
-      );
-      break;
-  }
-};
-
-if (require.main === module) {
-  main().catch(console.error);
 }
+
+async function main() {
+  checkEnv();
+  const cmd = process.argv[2] || "setup";
+
+  if (cmd === "reset") {
+    await reset();
+    return;
+  }
+  if (cmd === "reset-setup") {
+    await reset();
+    console.log("Пауза 3 с перед созданием...");
+    await sleep(3000);
+    await setup();
+    return;
+  }
+  if (cmd === "setup") {
+    await setup();
+    return;
+  }
+
+  console.log("Использование:");
+  console.log("  node scripts/setupCollections.js setup        — создать/добавить атрибуты");
+  console.log("  node scripts/setupCollections.js reset        — удалить коллекции");
+  console.log("  node scripts/setupCollections.js reset-setup  — reset + setup");
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

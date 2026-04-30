@@ -1,14 +1,5 @@
-// src/app/page.tsx
-import { Navbar } from "@/components/layout/Navbar";
-import HomePageClient from "./(main)/home-client";
+import { redirect } from "next/navigation";
 
 export default function HomePage() {
-  return (
-    <div className="min-h-screen bg-gray-50">
-      <Navbar />
-      <main>
-        <HomePageClient />
-      </main>
-    </div>
-  );
+  redirect("/dashboard");
 }
