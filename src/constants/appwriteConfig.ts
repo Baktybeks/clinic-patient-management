@@ -61,7 +61,7 @@ export const validateAppwriteConfig = (): boolean => {
   }
 
   const emptyCollections = Object.entries(appwriteConfig.collections)
-    .filter(([_, id]) => !id)
+    .filter(([, id]) => !id)
     .map(([name]) => name);
 
   if (emptyCollections.length > 0) {

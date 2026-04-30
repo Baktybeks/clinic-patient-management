@@ -65,7 +65,7 @@ export const useAuthStore = create<AuthState>()(
       partialize: (state) => ({
         user: state.user,
       }),
-      onRehydrateStorage: (state) => {
+      onRehydrateStorage: () => {
         console.log("🏪 AuthStore: Восстанавливаем состояние из localStorage");
         return (state, error) => {
           if (error) {

@@ -10,28 +10,41 @@ export const account = new Account(client);
 
 export { client };
 
-export const appwriteHelpers = {
-  handleAppwriteError: (error: any) => {
-    console.error("Appwrite error:", error);
+type AppwriteLikeError = { code?: number; message?: string };
 
-    if (error.code === 401) {
+function readAppwriteError(error: unknown): AppwriteLikeError {
+  if (typeof error === "object" && error !== null) {
+    const o = error as Record<string, unknown>;
+    const code = typeof o.code === "number" ? o.code : undefined;
+    const message = typeof o.message === "string" ? o.message : undefined;
+    return { code, message };
+  }
+  return {};
+}
+
+export const appwriteHelpers = {
+  handleAppwriteError: (error: unknown) => {
+    console.error("Appwrite error:", error);
+    const { code, message } = readAppwriteError(error);
+
+    if (code === 401) {
       return new Error("Не авторизован");
     }
 
-    if (error.code === 403) {
+    if (code === 403) {
       return new Error("Нет доступа");
     }
 
-    if (error.code === 404) {
+    if (code === 404) {
       return new Error("Не найдено");
     }
 
-    if (error.code === 409) {
+    if (code === 409) {
       return new Error("Конфликт данных");
     }
 
-    if (error.message) {
-      return new Error(error.message);
+    if (message) {
+      return new Error(message);
     }
 
     return new Error("Произошла ошибка");
@@ -42,10 +55,11 @@ export const appwriteHelpers = {
       await account.get();
       return true;
     } catch (error: unknown) {
-      const appwriteError = error as any;
-      if (appwriteError.code === 401) {
+      const { code } = readAppwriteError(error);
+      if (code === 401) {
         try {
-          await (client as any).call("GET", "/health");
+          const c = client as unknown as { call: (m: string, p: string) => Promise<unknown> };
+          await c.call("GET", "/health");
           return true;
         } catch (healthError: unknown) {
           console.error("Appwrite health check failed:", healthError);
